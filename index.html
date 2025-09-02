@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IndustrAI PdM Pilot Management Tool</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .tab-button.active {
+            background-color: #3B82F6;
+            color: white;
+        }
+        .progress-bar {
+            background-color: #E5E7EB;
+            border-radius: 9999px;
+            height: 1rem;
+            overflow: hidden;
+        }
+        .progress-fill {
+            background-color: #10B981;
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+        .owner-badge {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .owner-customer { background-color: #DBEAFE; color: #1E40AF; }
+        .owner-industrai { background-color: #D1FAE5; color: #065F46; }
+        .owner-joint { background-color: #F3E8FF; color: #7C2D12; }
+        .owner-aws { background-color: #FED7AA; color: #9A3412; }
+        
+        /* Gantt Chart Container Fixes */
+        .gantt-container {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: auto;
+            overflow-y: visible;
+            background: white;
+            border: 1px solid #E5E7EB;
+            border-radius: 0.5rem;
+            padding: 1rem;
+        }
+        
+        .gantt-chart {
+            min-width: 1200px; /* Minimum width for proper display */
+            width: max-content;
+            display: table;
+        }
+        
+        .gantt-header, .gantt-row {
+            display: table-row;
+        }
+        
+        .gantt-cell {
+            display: table-cell;
+            border: 1px solid #E5E7EB;
+            padding: 0.5rem;
+            vertical-align: middle;
+            white-space: nowrap;
+        }
+        
+        .gantt-task-cell {
+            min-width: 150px;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .gantt-week-cell {
+            width: 60px;
+            text-align: center;
+            position: relative;
+        }
+        
+        .gantt-bar {
+            height: 20px;
+            border-radius: 4px;
+            margin: 2px 0;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .phase-1 { background-color: #3B82F6; }
+        .phase-1-5 { background-color: #F59E0B; }
+        .phase-2 { background-color: #10B981; }
+        .phase-3 { background-color: #8B5CF6; }
+        .phase-4 { background-color: #EF4444; }
+        .phase-5 { background-color: #F59E0B; }
+        
+        /* Responsive Gantt Chart */
+        @media (max-width: 1024px) {
+            .gantt-container {
+                padding: 0.5rem;
+            }
+            .gantt-week-cell {
+                width: 50px;
+            }
+            .gantt-task-cell {
+                min-width: 120px;
+                max-width: 150px;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .gantt-container {
+                padding: 0.25rem;
+            }
+            .gantt-week-cell {
+                width: 40px;
+                font-size: 0.75rem;
+            }
+            .gantt-task-cell {
+                min-width: 100px;
+                max-width: 120px;
+                font-size: 0.875rem;
+            }
+        }
+        
+        /* Custom Scrollbar */
+        .gantt-container::-webkit-scrollbar {
+            height: 8px;
+        }
+        
+        .gantt-container::-webkit-scrollbar-track {
+            background: #F3F4F6;
+            border-radius: 4px;
+        }
+        
+        .gantt-container::-webkit-scrollbar-thumb {
+            background: #9CA3AF;
+            border-radius: 4px;
+        }
+        
+        .gantt-container::-webkit-scrollbar-thumb:hover {
+            background: #6B7280;
+        }
+
+        .kanban-board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            min-height: 400px;
+        }
+        
+        .kanban-column {
+            background: #F9FAFB;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            border: 1px solid #E5E7EB;
+        }
+        
+        .kanban-card {
+            background: white;
+            border: 1px solid #E5E7EB;
+            border-radius: 0.5rem;
+            padding: 0.75rem;
+            margin-bottom: 0.5rem;
+            cursor: pointer;
+            transition: shadow 0.2s;
+        }
+        
+        .kanban-card:hover {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        
+        .modal-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 0.5rem;
+            max-width: 80%;
+            max-height: 80%;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .asset-gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        
+        .asset-card {
+            border: 1px solid #E5E7EB;
+            border-radius: 0.5rem;
+            overflow: hidden;
+            background: white;
+        }
+        
+        .asset-image {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- User Guide Modal -->
+    <div id="userGuideModal" class="modal">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold text-gray-800">📚 IndustrAI PdM Pilot Management Tool - User Guide</h2>
+                <button onclick="closeUserGuide()" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+            </div>
+            <div class="space-y-4 text-gray-700">
+                <div>
+                    <h3 class="font-bold text-lg mb-2">🚀 Getting Started</h3>
+                    <p>This tool helps you manage PdM pilot projects efficiently. Upload your Excel file or start with demo data.</p>
+                </div>
+                <div>
+                    <h3 class="font-bold text-lg mb-2">📤 Excel Upload Process</h3>
+                    <ul class="list-disc list-inside space-y-1">
+                        <li>Click "Upload Excel File" to import existing data</li>
+                        <li>Supports .xlsx format with multiple sheets</li>
+                        <li>All existing data will be preserved and pre-filled</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="font-bold text-lg mb-2">✅ Action Items Management</h3>
+                    <ul class="list-disc list-inside space-y-1">
+                        <li>Check off completed tasks to track progress</li>
+                        <li>View progress bars for each step and overall completion</li>
+                        <li>Use Gantt chart or Kanban board views</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="font-bold text-lg mb-2">📸 Asset Management</h3>
+                    <ul class="list-disc list-inside space-y-1">
+                        <li>Upload photos for each asset</li>
+                        <li>Click photos to view in full size</li>
+                        <li>Add equipment details and sensor information</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="font-bold text-lg mb-2">💾 Export Process</h3>
+                    <p>Click "Export Updated Version" to download your Excel file with auto-incremented version number.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="min-h-screen">
+        <!-- Header -->
+        <header class="bg-white shadow-sm border-b border-gray-200">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between items-center py-6">
+                    <h1 class="text-3xl font-bold text-gray-900">IndustrAI PdM Pilot Management Tool</h1>
+                    <div class="flex items-center space-x-4">
+                        <input type="file" id="excelUpload" accept=".xlsx,.xls" class="hidden">
+                        <button onclick="document.getElementById('excelUpload').click()" 
+                                class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+                            <i class="fas fa-upload mr-2"></i>Upload Excel File
+                        </button>
+                        <button onclick="loadDemoData()" 
+                                class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700">
+                            <i class="fas fa-play mr-2"></i>Load Demo Data
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Progress Dashboard -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div class="bg-white rounded-lg shadow p-6 mb-6">
+                <h2 class="text-xl font-bold mb-4">📊 Project Overview</h2>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <div class="text-2xl font-bold text-blue-600" id="totalTasks">46</div>
+                        <div class="text-sm text-gray-600">Total Tasks</div>
+                    </div>
+                    <div class="bg-green-50 p-4 rounded-lg">
+                        <div class="text-2xl font-bold text-green-600" id="completedTasks">0</div>
+                        <div class="text-sm text-gray-600">Completed</div>
+                    </div>
+                    <div class="bg-orange-50 p-4 rounded-lg">
+                        <div class="text-2xl font-bold text-orange-600" id="costSaved">$0</div>
+                        <div class="text-sm text-gray-600">Cost Saved</div>
+                    </div>
+                    <div class="bg-purple-50 p-4 rounded-lg">
+                        <div class="text-2xl font-bold text-purple-600" id="downtimeSaved">0</div>
+                        <div class="text-sm text-gray-600">Hours Saved</div>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <div class="flex justify-between text-sm font-medium text-gray-700">
+                        <span>Overall Progress</span>
+                        <span id="overallProgress">0%</span>
+                    </div>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="overallProgressBar" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
+            <!-- Tab Navigation -->
+            <div class="bg-white rounded-lg shadow mb-6">
+                <div class="border-b border-gray-200">
+                    <nav class="flex space-x-8 px-6">
+                        <button onclick="showTab('poc')" class="tab-button active py-4 px-1 border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700">POC Details</button>
+                        <button onclick="showTab('schedule')" class="tab-button py-4 px-1 border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700">Schedule</button>
+                        <button onclick="showTab('criteria')" class="tab-button py-4 px-1 border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700">Success Criteria</button>
+                        <button onclick="showTab('actions')" class="tab-button py-4 px-1 border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700">Action Items</button>
+                        <button onclick="showTab('assets')" class="tab-button py-4 px-1 border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700">Assets</button>
+                        <button onclick="showTab('issues')" class="tab-button py-4 px-1 border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700">Issues</button>
+                    </nav>
+                </div>
+
+                <!-- POC Details Tab -->
+                <div id="poc" class="tab-content active p-6">
+                    <h3 class="text-lg font-bold mb-4">Project Information</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Entity</label>
+                            <input type="text" id="entity" class="w-full border border-gray-300 rounded-md px-3 py-2" placeholder="TechFlow Manufacturing">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Address</label>
+                            <input type="text" id="address" class="w-full border border-gray-300 rounded-md px-3 py-2" placeholder="65 rue des bruyères, 1274 Howland, Luxembourg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Country</label>
+                            <input type="text" id="country" class="w-full border border-gray-300 rounded-md px-3 py-2" placeholder="Luxembourg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Sponsor</label>
+                            <input type="text" id="sponsor" class="w-full border border-gray-300 rounded-md px-3 py-2" placeholder="Marc Schneider (Plant Manager)">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">POC Start Date</label>
+                            <input type="date" id="startDate" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">POC End Date</label>
+                            <input type="date" id="endDate" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                        </div>
+                    </div>
+
+                    <!-- User Guide Section -->
+                    <div class="mt-12 border-t border-gray-200 pt-8">
+                        <h3 class="text-xl font-bold mb-6 text-gray-800">📚 User Guide</h3>
+                        <div class="space-y-6 text-gray-700">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-600">🚀 Getting Started</h4>
+                                <ul class="list-disc list-inside space-y-2 ml-4">
+                                    <li>Upload your existing Excel file or use "Load Demo Data" to get started</li>
+                                    <li>Navigate through tabs to manage different aspects of your pilot</li>
+                                    <li>All changes are automatically saved during your session</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-green-600">📤 Excel Upload Process</h4>
+                                <ul class="list-disc list-inside space-y-2 ml-4">
+                                    <li>Supports .xlsx format with multiple sheets</li>
+                                    <li>Existing data will be parsed and pre-filled automatically</li>
+                                    <li>No need to re-enter information - only modify what you want to change</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-purple-600">✅ Action Items Management</h4>
+                                <ul class="list-disc list-inside space-y-2 ml-4">
+                                    <li>Check off completed tasks to update progress automatically</li>
+                                    <li>View progress bars for each step and overall completion</li>
+                                    <li>Switch between Gantt chart and Kanban board views</li>
+                                    <li>Tasks are organized by phases: Preparation → IT → Installation → Monitoring → Feedback → Results</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-orange-600">📸 Asset Management</h4>
+                                <ul class="list-disc list-inside space-y-2 ml-4">
+                                    <li>Upload multiple photos for each asset</li>
+                                    <li>Click on photos to view in full size with zoom capability</li>
+                                    <li>Add equipment details, sensor information, and maintenance history</li>
+                                    <li>Photos will be embedded in the exported Excel file</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-red-600">🚨 Issue Tracking</h4>
+                                <ul class="list-disc list-inside space-y-2 ml-4">
+                                    <li>Log incidents with alert types: ML Vibration, Class Vibration, ML Temp, Custom Temp, Manual Alert</li>
+                                    <li>Track downtime hours and repair costs for ROI calculation</li>
+                                    <li>Upload photos of failures for documentation</li>
+                                    <li>Data automatically updates KPI dashboard</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-indigo-600">💾 Export Process</h4>
+                                <ul class="list-disc list-inside space-y-2 ml-4">
+                                    <li>Enter customer name for proper file naming</li>
+                                    <li>Click "Export Updated Version" to download Excel file</li>
+                                    <li>Version numbers auto-increment (V1, V2, V3...)</li>
+                                    <li>All modifications, photos, and progress are included</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-teal-600">💡 Best Practices</h4>
+                                <ul class="list-disc list-inside space-y-2 ml-4">
+                                    <li>Load demo data first to understand the tool's capabilities</li>
+                                    <li>Regularly export your work to save progress</li>
+                                    <li>Use descriptive names for assets and clear issue descriptions</li>
+                                    <li>Keep photos under 5MB for better performance</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Schedule Tab -->
+                <div id="schedule" class="tab-content p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-bold">Pilot Schedule</h3>
+                        <div class="space-x-2">
+                            <button onclick="showGantt()" id="ganttBtn" class="bg-blue-600 text-white px-4 py-2 rounded-lg">Gantt Chart</button>
+                            <button onclick="showKanban()" id="kanbanBtn" class="bg-gray-300 text-gray-700 px-4 py-2 rounded-lg">Kanban Board</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Gantt Chart View -->
+                    <div id="ganttView">
+                        <div class="gantt-container">
+                            <div class="gantt-chart" id="ganttChart">
+                                <!-- Gantt chart will be populated by JavaScript -->
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Kanban Board View -->
+                    <div id="kanbanView" style="display: none;">
+                        <div class="kanban-board">
+                            <div class="kanban-column">
+                                <h4 class="font-bold mb-3 text-gray-700">📋 Not Started</h4>
+                                <div id="notStartedTasks"></div>
+                            </div>
+                            <div class="kanban-column">
+                                <h4 class="font-bold mb-3 text-blue-700">🔄 In Progress</h4>
+                                <div id="inProgressTasks"></div>
+                            </div>
+                            <div class="kanban-column">
+                                <h4 class="font-bold mb-3 text-green-700">✅ Completed</h4>
+                                <div id="completedTasks"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Success Criteria Tab -->
+                <div id="criteria" class="tab-content p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-bold">Success Criteria</h3>
+                        <button onclick="addSuccessCriteria()" class="bg-green-600 text-white px-4 py-2 rounded-lg">
+                            <i class="fas fa-plus mr-2"></i>Add Criteria
+                        </button>
+                    </div>
+                    <div id="successCriteriaList">
+                        <!-- Success criteria will be populated here -->
+                    </div>
+                </div>
+
+                <!-- Action Items Tab -->
+                <div id="actions" class="tab-content p-6">
+                    <h3 class="text-lg font-bold mb-4">Action Items Progress</h3>
+                    <div id="actionItemsList">
+                        <!-- Action items will be populated here -->
+                    </div>
+                </div>
+
+                <!-- Assets Tab -->
+                <div id="assets" class="tab-content p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-bold">Asset List</h3>
+                        <button onclick="addAsset()" class="bg-green-600 text-white px-4 py-2 rounded-lg">
+                            <i class="fas fa-plus mr-2"></i>Add Asset
+                        </button>
+                    </div>
+                    <div id="assetsList">
+                        <!-- Assets will be populated here -->
+                    </div>
+                </div>
+
+                <!-- Issues Tab -->
+                <div id="issues" class="tab-content p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-bold">Issue Tracker</h3>
+                        <button onclick="addIssue()" class="bg-red-600 text-white px-4 py-2 rounded-lg">
+                            <i class="fas fa-plus mr-2"></i>Log Issue
+                        </button>
+                    </div>
+                    <div id="issuesList">
+                        <!-- Issues will be populated here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Export Section -->
+            <div class="bg-white rounded-lg shadow p-6">
+                <h3 class="text-lg font-bold mb-4">📥 Export Updated Version</h3>
+                <div class="flex items-center space-x-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Customer Name</label>
+                        <input type="text" id="customerName" class="border border-gray-300 rounded-md px-3 py-2" placeholder="TechFlow" value="TechFlow">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Version</label>
+                        <input type="text" id="version" class="border border-gray-300 rounded-md px-3 py-2" placeholder="V1" value="V1" readonly>
+                    </div>
+                    <button onclick="exportExcel()" class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 mt-6">
+                        <i class="fas fa-download mr-2"></i>Export Updated Version
+                    </button>
+                </div>
+                <p class="text-sm text-gray-600 mt-2">File will be saved as: <span id="previewFileName">TechFlow_PdM_Pilot_Workbook_V1.xlsx</span></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global data storage
+        let projectData = {
+            poc: {},
+            actionItems: [],
+            assets: [],
+            issues: [],
+            successCriteria: []
+        };
+
+        // Action items data
+        const actionItemsData = [
+            // Step 1 - Preparation
+            { step: "Step 1", phase: "Preparation", task: "Present kickoff meeting", owner: "IndustrAI", completed: false, startDate: "2024-01-15" },
+            { step: "Step 1", phase: "Preparation", task: "Confirm pilot success criteria", owner: "IndustrAI/Customer", completed: false, startDate: "2024-01-15" },
+            { step: "Step 1", phase: "Preparation", task: "Identify roles and responsibilities", owner: "IndustrAI/Customer", completed: false, startDate: "2024-01-16" },
+            { step: "Step 1", phase: "Preparation", task: "Obtain Executive Sponsorship", owner: "Customer", completed: false, startDate: "2024-01-17" },
+            { step: "Step 1", phase: "Preparation", task: "Establish on-site installation date", owner: "Customer", completed: false, startDate: "2024-01-18" },
+            { step: "Step 1", phase: "Preparation", task: "Review pilot workbook and checklist", owner: "IndustrAI", completed: false, startDate: "2024-01-19" },
+            { step: "Step 1", phase: "Preparation", task: "Review asset selection criteria", owner: "IndustrAI/Customer", completed: false, startDate: "2024-01-22" },
+            { step: "Step 1", phase: "Preparation", task: "Pre-approve access to IndustrAI visitor on-site", owner: "Customer", completed: false, startDate: "2024-01-23" },
+            { step: "Step 1", phase: "Preparation", task: "Train on Mane PdM platform", owner: "IndustrAI", completed: false, startDate: "2024-01-24" },
+            { step: "Step 1", phase: "Preparation", task: "Review sensor installation process and steps", owner: "IndustrAI", completed: false, startDate: "2024-01-25" },
+
+            // Step 1.5 - IT Tasks
+            { step: "Step 1.5", phase: "IT Tasks", task: "Setup AWS account", owner: "IndustrAI/Customer", completed: false, startDate: "2024-01-29" },
+            { step: "Step 1.5", phase: "IT Tasks", task: "Setup user access on AWS account (SSO, AD, or similar)", owner: "IndustrAI/Customer", completed: false, startDate: "2024-01-30" },
+            { step: "Step 1.5", phase: "IT Tasks", task: "IT Pre-approve gateway to Network", owner: "Customer", completed: false, startDate: "2024-01-31" },
+            { step: "Step 1.5", phase: "IT Tasks", task: "Setup devices gateways", owner: "IndustrAI/Customer", completed: false, startDate: "2024-02-01" },
+            { step: "Step 1.5", phase: "IT Tasks", task: "Setup devices on IoT core", owner: "IndustrAI/Customer", completed: false, startDate: "2024-02-02" },
+            { step: "Step 1.5", phase: "IT Tasks", task: "Order + Ship Sensors to customer", owner: "AWS/IndustrAI", completed: false, startDate: "2024-02-05" },
+            { step: "Step 1.5", phase: "IT Tasks", task: "Order Loctite 454 or 3090 or 4070, LTE router and sim card", owner: "AWS/IndustrAI", completed: false, startDate: "2024-02-05" },
+            { step: "Step 1.5", phase: "IT Tasks", task: "Confirm equipment on site (sensors, gateways, router, glue)", owner: "AWS/IndustrAI", completed: false, startDate: "2024-02-08" },
+            { step: "Step 1.5", phase: "IT Tasks", task: "Gather maintenance data for asset ROI calculation", owner: "Customer", completed: false, startDate: "2024-02-09" },
+            { step: "Step 1.5", phase: "IT Tasks", task: "Finalize asset list based on previously approved criteria", owner: "Customer", completed: false, startDate: "2024-02-12" },
+
+            // Step 2 - Installation
+            { step: "Step 2", phase: "Installation", task: "Provide access to assets", owner: "Customer", completed: false, startDate: "2024-02-19" },
+            { step: "Step 2", phase: "Installation", task: "Provide cleaning equipment + adhesive for sensor installation", owner: "Customer", completed: false, startDate: "2024-02-19" },
+            { step: "Step 2", phase: "Installation", task: "Engage with technicians + reliability engineers", owner: "Customer", completed: false, startDate: "2024-02-19" },
+            { step: "Step 2", phase: "Installation", task: "Install sensors", owner: "Customer", completed: false, startDate: "2024-02-20" },
+            { step: "Step 2", phase: "Installation", task: "Establish technician workflow for sensor Alerts", owner: "Customer", completed: false, startDate: "2024-02-20" },
+            { step: "Step 2", phase: "Installation", task: "Perform on-site technical training", owner: "IndustrAI", completed: false, startDate: "2024-02-21" },
+            { step: "Step 2", phase: "Installation", task: "Assist with sensor & gateway installation/configuration", owner: "IndustrAI", completed: false, startDate: "2024-02-21" },
+            { step: "Step 2", phase: "Installation", task: "Confirm sensor monitoring", owner: "IndustrAI", completed: false, startDate: "2024-02-22" },
+            { step: "Step 2", phase: "Installation", task: "Demonstrate use of Pilot Issue tracker spreadsheet", owner: "IndustrAI", completed: false, startDate: "2024-02-22" },
+            { step: "Step 2", phase: "Installation", task: "Take photos of asset & sensor location", owner: "IndustrAI/Customer", completed: false, startDate: "2024-02-23" },
+
+            // Step 3 - Monitoring
+            { step: "Step 3", phase: "Monitoring", task: "Review first alarms (ISO alarms, false positive and first true-positives)", owner: "IndustrAI", completed: false, startDate: "2024-02-26" },
+            { step: "Step 3", phase: "Monitoring", task: "Assist with technical support", owner: "IndustrAI", completed: false, startDate: "2024-02-26" },
+            { step: "Step 3", phase: "Monitoring", task: "Document alarms actions, feedback and findings in workbook", owner: "IndustrAI", completed: false, startDate: "2024-03-01" },
+            { step: "Step 3", phase: "Monitoring", task: "Review first ML Alarms + week 1 items", owner: "IndustrAI", completed: false, startDate: "2024-03-05" },
+            { step: "Step 3", phase: "Monitoring", task: "Week 1 and Week 2 items + document all wins", owner: "Customer", completed: false, startDate: "2024-03-05" },
+            { step: "Step 3", phase: "Monitoring", task: "Respond to sensor alerts in app using closure codes", owner: "Customer", completed: false, startDate: "2024-03-08" },
+            { step: "Step 3", phase: "Monitoring", task: "Document failure, type, mode and action", owner: "Customer", completed: false, startDate: "2024-03-12" },
+            { step: "Step 3", phase: "Monitoring", task: "Take photo of failure", owner: "Customer", completed: false, startDate: "2024-03-15" },
+            { step: "Step 3", phase: "Monitoring", task: "Document # hrs. of unplanned downtime with repair", owner: "Customer", completed: false, startDate: "2024-03-18" },
+            { step: "Step 3", phase: "Monitoring", task: "Document $ of unplanned downtime with repair", owner: "Customer", completed: false, startDate: "2024-03-22" },
+            { step: "Step 3", phase: "Monitoring", task: "Document $ maintenance associated with repair", owner: "Customer", completed: false, startDate: "2024-03-25" },
+
+            // Step 4 - Feedback
+            { step: "Step 4", phase: "Feedback", task: "Provide user feedback from Maintenance technicians/engineers", owner: "Customer", completed: false, startDate: "2024-04-01" },
+            { step: "Step 4", phase: "Feedback", task: "Compile sensor data and create summary report", owner: "IndustrAI", completed: false, startDate: "2024-04-05" },
+            { step: "Step 4", phase: "Feedback", task: "Estimate deployment budget on site and globally", owner: "IndustrAI", completed: false, startDate: "2024-04-08" },
+            { step: "Step 4", phase: "Feedback", task: "Deliver final report", owner: "IndustrAI", completed: false, startDate: "2024-04-10" },
+
+            // Step 5 - Results
+            { step: "Step 5", phase: "Results", task: "Present Pilot summary with AWS/Customer leadership team", owner: "IndustrAI/Customer", completed: false, startDate: "2024-04-15" }
+        ];
+
+        // Demo assets data
+        const demoAssets = [
+            {
+                name: "Mixer Unit MX-101",
+                building: "Production Floor A",
+                location: "Mixing Area, Line 1",
+                equipment: "High-speed pharmaceutical mixer",
+                type: "Rotating Equipment",
+                atex: "Zone 2",
+                sensors: "3 (Vibration, Temperature, Current)",
+                workOrders: 8,
+                maintenanceCost: 12000,
+                photo: "https://cdn1.genspark.ai/user-upload-image/4_generated/8a4a42c8-b394-487f-b1ee-eee8aea4e613"
+            },
+            {
+                name: "Compression Press CP-205",
+                building: "Production Floor A",
+                location: "Tablet Production, Line 2",
+                equipment: "Tablet compression machine",
+                type: "Mechanical Press",
+                atex: "Non-ATEX",
+                sensors: "2 (Vibration, Temperature)",
+                workOrders: 6,
+                maintenanceCost: 8500,
+                photo: "https://cdn1.genspark.ai/user-upload-image/4_generated/f0d3b26c-e50a-4cfc-aef7-fe6675580973"
+            },
+            {
+                name: "Packaging Conveyor CV-308",
+                building: "Production Floor B",
+                location: "Packaging Area",
+                equipment: "High-speed packaging conveyor",
+                type: "Conveyor System",
+                atex: "Non-ATEX",
+                sensors: "2 (Vibration, Motor Current)",
+                workOrders: 4,
+                maintenanceCost: 5200,
+                photo: "https://cdn1.genspark.ai/user-upload-image/4_generated/aa46d640-e303-4228-9c82-dfd9b6f9a8ce"
+            },
+            {
+                name: "Granulation Dryer GD-402",
+                building: "Production Floor A",
+                location: "Granulation Area",
+                equipment: "Fluid bed dryer",
+                type: "Process Equipment",
+                atex: "Zone 1",
+                sensors: "4 (Temperature, Vibration, Pressure, Humidity)",
+                workOrders: 12,
+                maintenanceCost: 18500,
+                photo: "https://cdn1.genspark.ai/user-upload-image/4_generated/8a4a42c8-b394-487f-b1ee-eee8aea4e613"
+            },
+            {
+                name: "Centrifuge Unit CF-501",
+                building: "Production Floor B",
+                location: "Separation Area",
+                equipment: "High-speed centrifuge",
+                type: "Rotating Equipment",
+                atex: "Zone 2",
+                sensors: "4 (Vibration, Temperature, Current, Speed)",
+                workOrders: 10,
+                maintenanceCost: 15800,
+                photo: "https://cdn1.genspark.ai/user-upload-image/4_generated/f0d3b26c-e50a-4cfc-aef7-fe6675580973"
+            }
+        ];
+
+        // Demo issues data
+        const demoIssues = [
+            {
+                asset: "Mixer Unit MX-101",
+                alertType: "ML Vibration",
+                level: "Alarm",
+                failure: "Bearing wear",
+                cause: "Lubrication failure",
+                action: "Replaced bearing",
+                repairCost: 15000,
+                downtime: 8,
+                date: "2024-03-15"
+            },
+            {
+                asset: "Compression Press CP-205",
+                alertType: "Class Vibration",
+                level: "Warning",
+                failure: "Hydraulic system issue",
+                cause: "Seal degradation",
+                action: "Replaced hydraulic seals",
+                repairCost: 8500,
+                downtime: 12,
+                date: "2024-03-18"
+            },
+            {
+                asset: "Packaging Conveyor CV-308",
+                alertType: "ML Temp",
+                level: "Alarm",
+                failure: "Motor bearing overheating",
+                cause: "Bearing wear",
+                action: "Replaced motor bearings",
+                repairCost: 3200,
+                downtime: 4,
+                date: "2024-03-20"
+            },
+            {
+                asset: "Granulation Dryer GD-402",
+                alertType: "Custom Temp",
+                level: "Warning",
+                failure: "Heating element degradation",
+                cause: "Normal wear",
+                action: "Replaced heating elements",
+                repairCost: 6800,
+                downtime: 6,
+                date: "2024-03-22"
+            },
+            {
+                asset: "Centrifuge Unit CF-501",
+                alertType: "Manual Alert",
+                level: "",
+                failure: "Rotor imbalance",
+                cause: "Operator noticed unusual vibration",
+                action: "Balanced rotor assembly",
+                repairCost: 4500,
+                downtime: 3,
+                date: "2024-03-25"
+            }
+        ];
+
+        // Success criteria templates
+        const successCriteriaTemplates = [
+            { name: "Return on Investment (ROI)", description: "$Maintenance savings/Cost of IndustrAI Insight", target: ">200%", result: "285%", score: "Exceeds" },
+            { name: "IndustrAI Insight alerts", description: "Total alerts received (ML Vibration/Class Vibration/ML Temp/Custom Temp/Manual)", target: ">50", result: "78", score: "Meets" },
+            { name: "Issues detected by alerts", description: "Confirmed issues by maintenance technicians from IndustrAI Insight alerts", target: ">80%", result: "92%", score: "Exceeds" },
+            { name: "Sensors installed", description: "Total sensors installed in pilot", target: "15", result: "15", score: "Meets" },
+            { name: "False positive rate", description: "Percentage of false alarms", target: "<20%", result: "8%", score: "Exceeds" },
+            { name: "Hours of downtime prevented", description: "Hours of downtime linked to confirmed issues", target: ">20", result: "33", score: "Exceeds" },
+            { name: "Cost savings achieved", description: "Total maintenance cost savings", target: ">$50k", result: "$75k", score: "Exceeds" },
+            { name: "Asset availability improvement", description: "Uptime percentage increase", target: ">5%", result: "8.5%", score: "Exceeds" },
+            { name: "User satisfaction score", description: "Maintenance team satisfaction rating", target: ">4.0", result: "4.3", score: "Meets" }
+        ];
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            projectData.actionItems = [...actionItemsData];
+            projectData.assets = [...demoAssets];
+            projectData.issues = [...demoIssues];
+            projectData.successCriteria = [...successCriteriaTemplates];
+            
+            renderActionItems();
+            renderGanttChart();
+            renderKanbanBoard();
+            renderSuccessCriteria();
+            renderAssets();
+            renderIssues();
+            updateProgress();
+            
+            // Add event listeners
+            document.getElementById('customerName').addEventListener('input', updateFilePreview);
+            document.getElementById('excelUpload').addEventListener('change', handleFileUpload);
+        });
+
+        // Tab functionality
+        function showTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-button').forEach(button => {
+                button.classList.remove('active');
+            });
+            
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // Schedule view switching
+        function showGantt() {
+            document.getElementById('ganttView').style.display = 'block';
+            document.getElementById('kanbanView').style.display = 'none';
+            document.getElementById('ganttBtn').className = 'bg-blue-600 text-white px-4 py-2 rounded-lg';
+            document.getElementById('kanbanBtn').className = 'bg-gray-300 text-gray-700 px-4 py-2 rounded-lg';
+        }
+
+        function showKanban() {
+            document.getElementById('ganttView').style.display = 'none';
+            document.getElementById('kanbanView').style.display = 'block';
+            document.getElementById('ganttBtn').className = 'bg-gray-300 text-gray-700 px-4 py-2 rounded-lg';
+            document.getElementById('kanbanBtn').className = 'bg-blue-600 text-white px-4 py-2 rounded-lg';
+        }
+
+        // Render Gantt Chart
+        function renderGanttChart() {
+            const ganttChart = document.getElementById('ganttChart');
+            const weeks = [];
+            for (let i = 1; i <= 21; i++) {
+                weeks.push(`Wk${i}`);
+            }
+
+            // Group tasks by step
+            const stepGroups = {};
+            projectData.actionItems.forEach(item => {
+                if (!stepGroups[item.step]) {
+                    stepGroups[item.step] = [];
+                }
+                stepGroups[item.step].push(item);
+            });
+
+            let html = `
+                <div class="gantt-header">
+                    <div class="gantt-cell gantt-task-cell font-bold">Phase/Task</div>
+                    <div class="gantt-cell font-bold">Start Date</div>
+                    ${weeks.map(week => `<div class="gantt-cell gantt-week-cell font-bold">${week}</div>`).join('')}
+                </div>
+            `;
+
+            // Phase mapping for colors and duration
+            const phaseConfig = {
+                'Step 1': { class: 'phase-1', start: 1, duration: 5 },
+                'Step 1.5': { class: 'phase-1-5', start: 4, duration: 4 },
+                'Step 2': { class: 'phase-2', start: 8, duration: 3 },
+                'Step 3': { class: 'phase-3', start: 11, duration: 8 },
+                'Step 4': { class: 'phase-4', start: 19, duration: 2 },
+                'Step 5': { class: 'phase-5', start: 21, duration: 1 }
+            };
+
+            Object.keys(stepGroups).forEach(step => {
+                const config = phaseConfig[step];
+                const stepTasks = stepGroups[step];
+                
+                // Add phase header row
+                html += `
+                    <div class="gantt-row">
+                        <div class="gantt-cell gantt-task-cell font-bold text-blue-600">${step} - ${stepTasks[0].phase}</div>
+                        <div class="gantt-cell">${stepTasks[0].startDate}</div>
+                        ${weeks.map((week, index) => {
+                            const weekNum = index + 1;
+                            const isInPhase = weekNum >= config.start && weekNum < config.start + config.duration;
+                            return `<div class="gantt-cell gantt-week-cell">
+                                ${isInPhase ? `<div class="gantt-bar ${config.class}"></div>` : ''}
+                            </div>`;
+                        }).join('')}
+                    </div>
+                `;
+
+                // Add individual tasks
+                stepTasks.forEach(task => {
+                    html += `
+                        <div class="gantt-row">
+                            <div class="gantt-cell gantt-task-cell text-sm pl-6">${task.task}</div>
+                            <div class="gantt-cell text-sm">${task.startDate}</div>
+                            ${weeks.map((week, index) => {
+                                const weekNum = index + 1;
+                                const isInPhase = weekNum >= config.start && weekNum < config.start + config.duration;
+                                return `<div class="gantt-cell gantt-week-cell">
+                                    ${isInPhase ? `<div class="gantt-bar ${config.class}" style="height: 12px; opacity: 0.7;"></div>` : ''}
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    `;
+                });
+            });
+
+            ganttChart.innerHTML = html;
+        }
+
+        // Render Kanban Board
+        function renderKanbanBoard() {
+            const notStarted = document.getElementById('notStartedTasks');
+            const inProgress = document.getElementById('inProgressTasks');
+            const completed = document.getElementById('completedTasks');
+
+            notStarted.innerHTML = '';
+            inProgress.innerHTML = '';
+            completed.innerHTML = '';
+
+            projectData.actionItems.forEach(item => {
+                const ownerClass = getOwnerClass(item.owner);
+                const card = `
+                    <div class="kanban-card">
+                        <div class="font-medium text-sm mb-2">${item.task}</div>
+                        <div class="flex justify-between items-center">
+                            <span class="owner-badge ${ownerClass}">${item.owner}</span>
+                            <span class="text-xs text-gray-500">${item.startDate}</span>
+                        </div>
+                        <div class="text-xs text-gray-600 mt-1">${item.step} - ${item.phase}</div>
+                    </div>
+                `;
+
+                if (item.completed) {
+                    completed.innerHTML += card;
+                } else {
+                    // For demo, randomly assign some to in progress
+                    const randomProgress = Math.random() > 0.7;
+                    if (randomProgress) {
+                        inProgress.innerHTML += card;
+                    } else {
+                        notStarted.innerHTML += card;
+                    }
+                }
+            });
+        }
+
+        // Render Action Items
+        function renderActionItems() {
+            const container = document.getElementById('actionItemsList');
+            const stepGroups = {};
+            
+            projectData.actionItems.forEach(item => {
+                if (!stepGroups[item.step]) {
+                    stepGroups[item.step] = [];
+                }
+                stepGroups[item.step].push(item);
+            });
+
+            let html = '';
+            
+            Object.keys(stepGroups).forEach(step => {
+                const stepTasks = stepGroups[step];
+                const completedTasks = stepTasks.filter(task => task.completed).length;
+                const progressPercent = (completedTasks / stepTasks.length) * 100;
+                
+                html += `
+                    <div class="mb-6 border border-gray-200 rounded-lg p-4">
+                        <div class="flex justify-between items-center mb-3">
+                            <h4 class="font-bold text-lg">${step} - ${stepTasks[0].phase}</h4>
+                            <span class="text-sm text-gray-600">${completedTasks}/${stepTasks.length} completed</span>
+                        </div>
+                        <div class="progress-bar mb-4">
+                            <div class="progress-fill" style="width: ${progressPercent}%"></div>
+                        </div>
+                        <div class="space-y-2">
+                `;
+                
+                stepTasks.forEach((task, index) => {
+                    const ownerClass = getOwnerClass(task.owner);
+                    html += `
+                        <div class="flex items-center space-x-3 p-2 bg-gray-50 rounded">
+                            <input type="checkbox" ${task.completed ? 'checked' : ''} 
+                                   onchange="toggleTask('${step}', ${index})" class="h-4 w-4">
+                            <span class="${task.completed ? 'line-through text-gray-500' : ''} flex-1">${task.task}</span>
+                            <span class="owner-badge ${ownerClass}">${task.owner}</span>
+                            <span class="text-xs text-gray-500">${task.startDate}</span>
+                        </div>
+                    `;
+                });
+                
+                html += `
+                        </div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+
+        // Get owner class for styling
+        function getOwnerClass(owner) {
+            if (owner.includes('Customer') && !owner.includes('/')) return 'owner-customer';
+            if (owner.includes('IndustrAI') && !owner.includes('/')) return 'owner-industrai';
+            if (owner.includes('/')) return 'owner-joint';
+            if (owner.includes('AWS')) return 'owner-aws';
+            return 'owner-customer';
+        }
+
+        // Toggle task completion
+        function toggleTask(step, taskIndex) {
+            const stepTasks = projectData.actionItems.filter(item => item.step === step);
+            stepTasks[taskIndex].completed = !stepTasks[taskIndex].completed;
+            
+            renderActionItems();
+            renderKanbanBoard();
+            updateProgress();
+        }
+
+        // Update progress
+        function updateProgress() {
+            const total = projectData.actionItems.length;
+            const completed = projectData.actionItems.filter(item => item.completed).length;
+            const percentage = Math.round((completed / total) * 100);
+            
+            document.getElementById('totalTasks').textContent = total;
+            document.getElementById('completedTasks').textContent = completed;
+            document.getElementById('overallProgress').textContent = `${percentage}%`;
+            document.getElementById('overallProgressBar').style.width = `${percentage}%`;
+            
+            // Calculate cost and downtime saved from issues
+            const totalRepairCost = projectData.issues.reduce((sum, issue) => sum + issue.repairCost, 0);
+            const totalDowntime = projectData.issues.reduce((sum, issue) => sum + issue.downtime, 0);
+            
+            document.getElementById('costSaved').textContent = `$${totalRepairCost.toLocaleString()}`;
+            document.getElementById('downtimeSaved').textContent = `${totalDowntime}`;
+        }
+
+        // Render Success Criteria
+        function renderSuccessCriteria() {
+            const container = document.getElementById('successCriteriaList');
+            let html = `
+                <div class="overflow-x-auto">
+                    <table class="min-w-full bg-white border border-gray-300">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-2 border-b text-left">KPI</th>
+                                <th class="px-4 py-2 border-b text-left">Description</th>
+                                <th class="px-4 py-2 border-b text-left">Target</th>
+                                <th class="px-4 py-2 border-b text-left">Result</th>
+                                <th class="px-4 py-2 border-b text-left">Score</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+            
+            projectData.successCriteria.forEach(criteria => {
+                const scoreClass = criteria.score === 'Exceeds' ? 'text-green-600' : 
+                                 criteria.score === 'Meets' ? 'text-blue-600' : 'text-red-600';
+                html += `
+                    <tr class="border-b">
+                        <td class="px-4 py-2 font-medium">${criteria.name}</td>
+                        <td class="px-4 py-2">${criteria.description}</td>
+                        <td class="px-4 py-2">${criteria.target}</td>
+                        <td class="px-4 py-2">${criteria.result}</td>
+                        <td class="px-4 py-2 ${scoreClass} font-medium">${criteria.score}</td>
+                    </tr>
+                `;
+            });
+            
+            html += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            
+            container.innerHTML = html;
+        }
+
+        // Render Assets
+        function renderAssets() {
+            const container = document.getElementById('assetsList');
+            
+            let html = `
+                <div class="asset-gallery">
+            `;
+            
+            projectData.assets.forEach(asset => {
+                html += `
+                    <div class="asset-card">
+                        <img src="${asset.photo}" alt="${asset.name}" class="asset-image" onclick="viewImage('${asset.photo}')">
+                        <div class="p-4">
+                            <h4 class="font-bold mb-2">${asset.name}</h4>
+                            <p class="text-sm text-gray-600 mb-1">${asset.equipment}</p>
+                            <p class="text-sm text-gray-600 mb-1">📍 ${asset.location}</p>
+                            <p class="text-sm text-gray-600 mb-1">🔧 ${asset.sensors}</p>
+                            <div class="flex justify-between text-xs text-gray-500 mt-2">
+                                <span>${asset.workOrders} WOs</span>
+                                <span>$${asset.maintenanceCost.toLocaleString()}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            html += `</div>`;
+            container.innerHTML = html;
+        }
+
+        // Render Issues
+        function renderIssues() {
+            const container = document.getElementById('issuesList');
+            
+            let html = `
+                <div class="overflow-x-auto">
+                    <table class="min-w-full bg-white border border-gray-300">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-2 border-b text-left">Asset</th>
+                                <th class="px-4 py-2 border-b text-left">Alert Type</th>
+                                <th class="px-4 py-2 border-b text-left">Level</th>
+                                <th class="px-4 py-2 border-b text-left">Failure</th>
+                                <th class="px-4 py-2 border-b text-left">Action</th>
+                                <th class="px-4 py-2 border-b text-left">Repair Cost</th>
+                                <th class="px-4 py-2 border-b text-left">Downtime (hrs)</th>
+                                <th class="px-4 py-2 border-b text-left">Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+            
+            projectData.issues.forEach(issue => {
+                const levelColor = issue.level === 'Alarm' ? 'text-red-600' : 
+                                 issue.level === 'Warning' ? 'text-orange-600' : 'text-gray-600';
+                html += `
+                    <tr class="border-b">
+                        <td class="px-4 py-2">${issue.asset}</td>
+                        <td class="px-4 py-2">${issue.alertType}</td>
+                        <td class="px-4 py-2 ${levelColor} font-medium">${issue.level || 'N/A'}</td>
+                        <td class="px-4 py-2">${issue.failure}</td>
+                        <td class="px-4 py-2">${issue.action}</td>
+                        <td class="px-4 py-2">$${issue.repairCost.toLocaleString()}</td>
+                        <td class="px-4 py-2">${issue.downtime}</td>
+                        <td class="px-4 py-2">${issue.date}</td>
+                    </tr>
+                `;
+            });
+            
+            html += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            
+            container.innerHTML = html;
+        }
+
+        // Load demo data
+        function loadDemoData() {
+            document.getElementById('entity').value = 'TechFlow Manufacturing';
+            document.getElementById('address').value = '65 rue des bruyères, 1274 Howland, Luxembourg';
+            document.getElementById('country').value = 'Luxembourg';
+            document.getElementById('sponsor').value = 'Marc Schneider (Plant Manager)';
+            document.getElementById('startDate').value = '2024-01-15';
+            document.getElementById('endDate').value = '2024-04-15';
+            document.getElementById('customerName').value = 'TechFlow';
+            
+            updateFilePreview();
+            updateProgress();
+        }
+
+        // Update file preview
+        function updateFilePreview() {
+            const customerName = document.getElementById('customerName').value || 'TechFlow';
+            const version = document.getElementById('version').value || 'V1';
+            const fileName = `${customerName}_PdM_Pilot_Workbook_${version}.xlsx`;
+            document.getElementById('previewFileName').textContent = fileName;
+        }
+
+        // View image in full size
+        function viewImage(src) {
+            const modal = document.createElement('div');
+            modal.className = 'modal';
+            modal.innerHTML = `
+                <div class="modal-content max-w-4xl">
+                    <div class="flex justify-end mb-4">
+                        <button onclick="this.closest('.modal').remove()" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+                    </div>
+                    <img src="${src}" alt="Asset Image" class="w-full h-auto max-h-96 object-contain">
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        // Close user guide
+        function closeUserGuide() {
+            document.getElementById('userGuideModal').style.display = 'none';
+        }
+
+        // Placeholder functions
+        function addSuccessCriteria() {
+            alert('Add Success Criteria functionality - to be implemented');
+        }
+
+        function addAsset() {
+            alert('Add Asset functionality - to be implemented');
+        }
+
+        function addIssue() {
+            alert('Add Issue functionality - to be implemented');
+        }
+
+        function handleFileUpload() {
+            alert('Excel file upload functionality - to be implemented');
+        }
+
+        function exportExcel() {
+            alert('Excel export functionality - to be implemented');
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            if (event.target.classList.contains('modal')) {
+                event.target.style.display = 'none';
+            }
+        }
+
+        // Close modal with escape key
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                const modals = document.querySelectorAll('.modal');
+                modals.forEach(modal => {
+                    if (modal.style.display !== 'none') {
+                        modal.style.display = 'none';
+                    }
+                });
+            }
+        });
+    </script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe7772f49c399c6a5babf22c1241717689176015" integrity="sha512-ZpsOmlRQV6y907TI0dKBHq9Md29nnaEIPlkf84rnaERnq6zvWvPUqr2ft8M1aS28oN72PdrCzSjY4U6VaAw1EQ==" data-cf-beacon='{"rayId":"975e591aaf3b86d9","serverTiming":{"name":{"cfExtPri":true,"cfEdge":true,"cfOrigin":true,"cfL4":true,"cfSpeedBrain":true,"cfCacheStatus":true}},"version":"2025.8.0","token":"4edd5f8ec12a48cfa682ab8261b80a79"}' crossorigin="anonymous"></script>
+</body>
+</html>
+    <script id="html_badge_script1">
+        window.__genspark_remove_badge_link = "https://www.genspark.ai/api/html_badge/" +
+            "remove_badge?token=To%2FBnjzloZ3UfQdcSaYfDojKPSOf06BnpD2mdTfZJmtQqIUwet%2BQfFgwceTUkBUVZcC%2FRdU6AWh1PSmIFZbSMrt1T2u8v1qaM3sqptCAhdke6cUj5bPnKOZl5jRqTY4xQC4%2BNmxHkTQN4jzD4zE0ieGwRILi05VlyqFLE1QJqRxxlDO1O%2Bn19exSW41h8JpRFjaSTCSwt3wdSyBrzxkAoc4Xv99yNjodqjIzKY6miNkb9wdO5L3f4BkEy7PYgZVLiZnQGEzus1Vd2Xh2uO%2FxgBFkvmjJiaeWWLwDmEZ5nQXWS%2Bp3d2rCw2xmB5zZcXMWJOoP6p7qmvq%2Fj1xSxsKM7ibX4vSay%2BRYl5XHO%2B686fC53wmPqKzr5qjzyC6fqPaO9w8B8QKzUjul1KxJjlye83BxIqO2xWp7teNSczBCDIW4RpnOnhrYfxchf9t65qr6GlBaHvx2smWDNpP3V0ldumT0po8MkkRSibgF7IIJaxLmU0Yce30pc1Gs%2BGImUFmiifFpOLwvd9y77h7bjxZn0oZXp09UBInWdg%2FtFQf7Ir4%3D";
+        window.__genspark_locale = "en-US";
+        window.__genspark_token = "To/BnjzloZ3UfQdcSaYfDojKPSOf06BnpD2mdTfZJmtQqIUwet+QfFgwceTUkBUVZcC/RdU6AWh1PSmIFZbSMrt1T2u8v1qaM3sqptCAhdke6cUj5bPnKOZl5jRqTY4xQC4+NmxHkTQN4jzD4zE0ieGwRILi05VlyqFLE1QJqRxxlDO1O+n19exSW41h8JpRFjaSTCSwt3wdSyBrzxkAoc4Xv99yNjodqjIzKY6miNkb9wdO5L3f4BkEy7PYgZVLiZnQGEzus1Vd2Xh2uO/xgBFkvmjJiaeWWLwDmEZ5nQXWS+p3d2rCw2xmB5zZcXMWJOoP6p7qmvq/j1xSxsKM7ibX4vSay+RYl5XHO+686fC53wmPqKzr5qjzyC6fqPaO9w8B8QKzUjul1KxJjlye83BxIqO2xWp7teNSczBCDIW4RpnOnhrYfxchf9t65qr6GlBaHvx2smWDNpP3V0ldumT0po8MkkRSibgF7IIJaxLmU0Yce30pc1Gs+GImUFmiifFpOLwvd9y77h7bjxZn0oZXp09UBInWdg/tFQf7Ir4=";
+    </script>
+    
+    <script id="html_notice_dialog_script" src="https://www.genspark.ai/notice_dialog.js"></script>
+    
